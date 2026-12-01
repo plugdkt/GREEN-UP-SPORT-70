@@ -10,6 +10,10 @@ USE green_sport_2027;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS disbursements;
+DROP TABLE IF EXISTS material_requests;
+DROP TABLE IF EXISTS sport_food_notes;
+DROP TABLE IF EXISTS sport_food_drink_requests;
+DROP TABLE IF EXISTS food_drink_items;
 DROP TABLE IF EXISTS sport_medical_requests;
 DROP TABLE IF EXISTS medical_items;
 DROP TABLE IF EXISTS match_schedules;
@@ -39,12 +43,13 @@ CREATE TABLE units (
     coordinator_phone VARCHAR(50) NOT NULL,
     payment_due_date DATE DEFAULT '2026-11-30',
     payment_status ENUM('PENDING', 'PARTIAL', 'PAID') DEFAULT 'PENDING',
+    payment_notes VARCHAR(255) NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
 INSERT INTO units (id, unit_code, unit_name, parent_line, staff_count, employee_count, expected_participation_pct, exec_support_pledged, exec_support_received, headcount_received, coordinator_name, coordinator_phone, payment_status) VALUES
-(1, 'EDU_SERV', 'สายรองอธิการบดีฝ่ายวิชาการ (ผช.วิชาการ / ผช.ทรัพย์สิน / กองบริการการศึกษา)', 'สายรองอธิการบดีฝ่ายวิชาการ', 49, 1, 70.00, 20000.00, 0.00, 0.00, 'พี่ปังปอนด์ (กองบริการฯ)', '081-3860061', 'PENDING'),
-(2, 'LAW_DIV', 'สายรองอธิการบดีฝ่ายกฎหมายและทรัพย์สิน (กองกฎหมาย / กองคลัง / กองทรัพย์สิน)', 'สายรองอธิการบดีฝ่ายกฎหมายและทรัพย์สิน', 64, 4, 70.00, 10000.00, 0.00, 0.00, 'พี่ยุ้ย / พี่โอ๊ต / พี่ปุ๊', '063-7890333 / 089-2619268 / 084-3634745', 'PENDING'),
+(1, 'EDU_SERV', 'สายรองอธิการบดีฝ่ายวิชาการ (ผช.วิชาการ / กองบริการการศึกษา)', 'สายรองอธิการบดีฝ่ายวิชาการ', 49, 1, 70.00, 15000.00, 0.00, 0.00, 'พี่ปังปอนด์ (กองบริการฯ)', '081-3860061', 'PENDING'),
+(2, 'LAW_DIV', 'สายรองอธิการบดีฝ่ายกฎหมายและทรัพย์สิน (ผช.ทรัพย์สิน / กองกฎหมาย / กองคลัง / กองทรัพย์สิน)', 'สายรองอธิการบดีฝ่ายกฎหมายและทรัพย์สิน', 64, 4, 70.00, 15000.00, 0.00, 0.00, 'พี่ยุ้ย / พี่โอ๊ต / พี่ปุ๊', '063-7890333 / 089-2619268 / 084-3634745', 'PENDING'),
 (5, 'SCI_FAC', 'คณะวิทยาศาสตร์', 'คณะวิทยาศาสตร์', 124, 1, 70.00, 10000.00, 0.00, 0.00, 'พี่อ้อม', '086-4280128', 'PENDING'),
 (6, 'MEDSCI_FAC', 'คณะวิทยาศาสตร์การแพทย์', 'คณะวิทยาศาสตร์การแพทย์', 97, 3, 70.00, 10000.00, 0.00, 0.00, 'ปลั๊ก', '081-1616129', 'PENDING'),
 (7, 'ENG_FAC', 'คณะวิศวกรรมศาสตร์', 'คณะวิศวกรรมศาสตร์', 93, 13, 70.00, 10000.00, 0.00, 0.00, 'พี่แอน', '061-7962555', 'PENDING'),
@@ -321,7 +326,68 @@ INSERT INTO medical_items (item_code, category_name, item_name, unit_name, total
 ('M24', '6. เครื่องดื่ม/น้ำดื่ม', 'น้ำอัดลม FANTA 245 ml (แพ็ค 12 ขวด = 110 ฿ / ขวดละ 9.17 ฿)', 'แพ็ค (12 ขวด)', 0, 0, 110.00, '');
 
 -- ----------------------------------------------------------------------------
--- 8. ตารางรายการเบิกจ่ายและเคลียร์บิล (Disbursements)
+-- 8. ตารางสำรวจอาหารและเครื่องดื่มแยกตามชนิดกีฬา (Food & Beverage Survey)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS food_drink_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    item_code VARCHAR(20) NOT NULL UNIQUE,
+    category_name VARCHAR(100) NOT NULL,
+    item_name VARCHAR(150) NOT NULL,
+    unit_name VARCHAR(50) NOT NULL,
+    total_required INT NOT NULL DEFAULT 0,
+    in_stock_or_borrowed INT NOT NULL DEFAULT 0,
+    unit_price DECIMAL(10,2) NOT NULL DEFAULT 0.00
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sport_food_drink_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sport_id INT NOT NULL,
+    food_item_id INT NOT NULL,
+    qty INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uk_sport_food (sport_id, food_item_id),
+    FOREIGN KEY (sport_id) REFERENCES sports(id) ON DELETE CASCADE,
+    FOREIGN KEY (food_item_id) REFERENCES food_drink_items(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sport_food_notes (
+    sport_id INT PRIMARY KEY,
+    note VARCHAR(255) NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (sport_id) REFERENCES sports(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+INSERT INTO food_drink_items (item_code, category_name, item_name, unit_name, total_required, in_stock_or_borrowed, unit_price) VALUES
+('F01', '1. เครื่องดื่มเกลือแร่', 'สปอนเซอร์ ออริจินัล 250 ml (ยกลัง 24 ขวด)', 'ลัง (24 ขวด)', 0, 0, 252.00),
+('F02', '2. น้ำดื่ม', 'น้ำดื่มเมาท์เทน (Mountain) แพ็ค 12 ขวด', 'แพ็ค (12 ขวด)', 0, 0, 35.00),
+('F03', '2. น้ำดื่ม/เครื่องดื่ม', 'C-VITT Vitamin C 140 ml (ยกลัง 30 ขวด)', 'ลัง (30 ขวด)', 0, 0, 400.00),
+('F04', '2. น้ำดื่ม/เครื่องดื่ม', 'น้ำอัดลม FANTA 245 ml (แพ็ค 12 ขวด)', 'แพ็ค (12 ขวด)', 0, 0, 110.00),
+('F05', '2. น้ำดื่ม/เครื่องดื่ม', 'น้ำแข็งหลอด / น้ำแข็งแช่เครื่องดื่ม', 'ถุง/ชุด', 0, 0, 50.00),
+('F06', '3. อาหารเย็น', 'อาหารเย็น — ปกติ (วันแข่ง / วันปิดสนาม)', 'กล่อง/ชุด', 0, 0, 50.00),
+('F07', '3. อาหารเย็น', 'อาหารเย็น — อิสลาม (ฮาลาล)', 'กล่อง/ชุด', 0, 0, 50.00),
+('F08', '3. อาหารเย็น', 'อาหารเย็น — มังสวิรัติ / เจ', 'กล่อง/ชุด', 0, 0, 50.00),
+('F09', '4. ของว่าง/ขนมขบเคี้ยว', 'ขนมขบเคี้ยวส่วนกลาง (กินเล่นระหว่างรอแข่ง)', 'วัน/ชุด', 0, 0, 200.00),
+('F10', '4. สวัสดิการข้างสนาม', 'ผ้าเย็นซองเล็ก', 'ซอง', 0, 0, 3.00);
+
+-- ----------------------------------------------------------------------------
+-- 9. ตารางรายการขอจัดซื้อค่าวัสดุ / อุปกรณ์แยกตามชนิดกีฬาและฝ่ายงาน
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS material_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sport_id INT NULL,
+    group_label VARCHAR(120) NULL,
+    item_name VARCHAR(180) NOT NULL,
+    spec_or_brand VARCHAR(180) NULL,
+    unit_name VARCHAR(50) NOT NULL DEFAULT 'ชิ้น',
+    qty INT NOT NULL DEFAULT 1,
+    unit_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    requester_name VARCHAR(120) NULL,
+    notes VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sport_id) REFERENCES sports(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- 10. ตารางรายการเบิกจ่ายและเคลียร์บิล (Disbursements)
 -- ----------------------------------------------------------------------------
 CREATE TABLE disbursements (
     id INT AUTO_INCREMENT PRIMARY KEY,

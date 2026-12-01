@@ -29,12 +29,14 @@ $is_admin = is_admin_logged_in();
       </div>
 
       <nav class="top-nav" id="mainTopNav">
-        <a href="index.php" class="nav-link <?= $current_page === 'index.php' ? 'active' : '' ?>">💰 1. รายงานงบ 3 ก้อน</a>
-        <a href="units.php" class="nav-link <?= $current_page === 'units.php' ? 'active' : '' ?>">🏢 2. งบสมทบ 9 ส่วนงาน</a>
-        <a href="sports.php" class="nav-link <?= $current_page === 'sports.php' ? 'active' : '' ?>">📅 3. ตารางแข่ง &amp; งบกีฬา</a>
-        <a href="athletes.php" class="nav-link <?= $current_page === 'athletes.php' ? 'active' : '' ?>">👟 4. ทำเนียบนักกีฬา</a>
-        <a href="medical.php" class="nav-link <?= $current_page === 'medical.php' ? 'active' : '' ?>">🏥 5. รายงานเวชภัณฑ์</a>
-        <a href="disbursements.php" class="nav-link <?= $current_page === 'disbursements.php' ? 'active' : '' ?>">🧾 6. รายงานเบิกจ่าย</a>
+        <a href="index.php" class="nav-link <?= $current_page === 'index.php' ? 'active' : '' ?>">💰 1. งบ 3 ก้อน</a>
+        <a href="units.php" class="nav-link <?= $current_page === 'units.php' ? 'active' : '' ?>">🏢 2. งบ 9 ส่วนงาน</a>
+        <a href="sports.php" class="nav-link <?= $current_page === 'sports.php' ? 'active' : '' ?>">📅 3. ตารางแข่ง</a>
+        <a href="athletes.php" class="nav-link <?= $current_page === 'athletes.php' ? 'active' : '' ?>">👟 4. นักกีฬา</a>
+        <a href="medical.php" class="nav-link <?= $current_page === 'medical.php' ? 'active' : '' ?>">🏥 5. เวชภัณฑ์</a>
+        <a href="food.php" class="nav-link <?= $current_page === 'food.php' ? 'active' : '' ?>">🍱 6. อาหาร/ดื่ม</a>
+        <a href="materials.php" class="nav-link <?= $current_page === 'materials.php' ? 'active' : '' ?>">📦 7. ค่าวัสดุ</a>
+        <a href="disbursements.php" class="nav-link <?= $current_page === 'disbursements.php' ? 'active' : '' ?>">🧾 8. เบิกจ่าย</a>
 
         <?php if ($is_admin): ?>
           <a href="admin.php" class="nav-link <?= $current_page === 'admin.php' ? 'active' : '' ?>" style="background:#facc15; color:#032217; font-weight:800; margin-left:6px;">

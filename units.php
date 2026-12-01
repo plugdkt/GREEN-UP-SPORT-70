@@ -42,6 +42,7 @@ require_once __DIR__ . '/includes/header.php';
           <th style="text-align:right;">รับงบผู้บริหารแล้ว</th>
           <th style="text-align:right;">รับเงินรายหัวแล้ว</th>
           <th>สถานะ</th>
+          <th>หมายเหตุ</th>
         </tr>
       </thead>
       <tbody>
@@ -75,6 +76,7 @@ require_once __DIR__ . '/includes/header.php';
           <td style="text-align:right; font-weight:800; color:var(--green-dark);"><?= number_format($exec_r) ?> ฿</td>
           <td style="text-align:right; font-weight:800; color:var(--green-dark);"><?= number_format($hc_r) ?> ฿</td>
           <td><span class="status-pill <?= $st_cls ?>"><?= h($st_txt) ?></span></td>
+          <td style="font-size:0.8rem; color:var(--muted); min-width:150px;"><?= h(!empty($u['payment_notes']) ? $u['payment_notes'] : '-') ?></td>
         </tr>
         <?php endforeach; ?>
       </tbody>
@@ -86,7 +88,7 @@ require_once __DIR__ . '/includes/header.php';
           <td style="text-align:right;"><?= number_format($sum_exec_pledged) ?> ฿</td>
           <td style="text-align:right;"><?= number_format($sum_exec_rec) ?> ฿</td>
           <td style="text-align:right;"><?= number_format($sum_hc_rec) ?> ฿</td>
-          <td></td>
+          <td colspan="2"></td>
         </tr>
       </tfoot>
     </table>

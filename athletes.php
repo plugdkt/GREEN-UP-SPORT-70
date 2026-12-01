@@ -288,10 +288,37 @@ require_once __DIR__ . '/includes/header.php';
     color: #064e3b;
     font-weight: 800;
   }
+  .ath-matrix-table {
+    border: 1.5px solid #b7e4c7;
+    border-collapse: collapse;
+    table-layout: fixed;
+    min-width: 860px;
+  }
+  .ath-matrix-table th,
+  .ath-matrix-table td {
+    border-right: 1px solid #cfe7da;
+    border-bottom: 1px solid #d5ece0;
+  }
+  .ath-matrix-table th:last-child,
+  .ath-matrix-table td:last-child {
+    border-right: 0;
+  }
+  .ath-matrix-table thead th {
+    border-bottom: 2px solid #86efac;
+  }
+  .ath-matrix-table tbody td.ath-age-col:nth-child(odd) {
+    background: #fafdfb;
+  }
   .ath-matrix-cell {
     font-size: 0.8rem;
     vertical-align: top;
-    min-width: 125px;
+    padding: 8px 10px !important;
+  }
+  .ath-runner-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
   }
   .ath-runner-chip {
     display: inline-block;
@@ -299,10 +326,12 @@ require_once __DIR__ . '/includes/header.php';
     border: 1px solid #a7f3d0;
     color: #065f46;
     border-radius: 7px;
-    padding: 2px 7px;
-    margin: 2px 2px 0 0;
+    padding: 3px 8px;
     font-weight: 650;
     font-size: 0.76rem;
+    line-height: 1.3;
+    max-width: 100%;
+    word-break: break-word;
   }
 </style>
 
@@ -367,26 +396,26 @@ require_once __DIR__ . '/includes/header.php';
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
     <div>
       <h2 style="font-size:1.15rem; font-weight:850; color:var(--green-dark); margin:0;">🏃 ตารางสรุปประเภทการแข่งขันกรีฑา (แยกตามรายการ × ช่วงอายุ)</h2>
-      <div style="font-size:0.82rem; color:var(--muted); margin-top:2px;">ดูรายชื่อผู้สมัครแต่ละระยะและช่วงอายุ เพื่อช่วยเช็กตำแหน่งที่ยังว่าง (เช่น ไม้ผลัด 4×100, 4×400 และวิ่งรวม)</div>
+      <div style="font-size:0.82rem; color:var(--muted); margin-top:2px;">ดูรายชื่อผู้สมัครแต่ละระยะและช่วงอายุ เพื่อช่วยเช็กตำแหน่งที่ยังว่าง (เช่น ไม้ผลัด 4×100, วิ่งรวม และประเภทลาน)</div>
     </div>
     <button type="button" class="btn-primary btn-sm" onclick="openAthleticsRegForm()">➕ ลงชื่อสมัครกรีฑา</button>
   </div>
 
   <div style="overflow-x:auto;">
-    <table class="up-table">
+    <table class="up-table ath-matrix-table">
       <thead>
         <tr>
-          <th style="min-width:170px;">รายการแข่งขัน</th>
+          <th style="width:18%;">รายการแข่งขัน</th>
           <?php foreach ($ath_ages as $ag): ?>
-            <th style="text-align:center;"><?= h($ag) ?></th>
+            <th style="text-align:center; width:18.5%;"><?= h($ag) ?></th>
           <?php endforeach; ?>
-          <th style="text-align:center; width:72px;">รวม</th>
+          <th style="text-align:center; width:8%;">รวม</th>
         </tr>
       </thead>
       <tbody>
         <?php foreach ($ath_groups as $grp_title => $ev_list): ?>
-          <tr style="background:#ecfdf5;">
-            <td colspan="<?= count($ath_ages) + 2 ?>" style="font-weight:850; color:var(--green-dark); padding:8px 12px;">
+          <tr style="background:#e6f7ee;">
+            <td colspan="<?= count($ath_ages) + 2 ?>" style="font-weight:850; color:var(--green-dark); padding:9px 12px; border-right:0;">
               🏅 <?= h($grp_title) ?>
             </td>
           </tr>
@@ -401,13 +430,15 @@ require_once __DIR__ . '/includes/header.php';
             <?php foreach ($ath_ages as $ag):
               $runners = $ath_matrix[$ev][$ag] ?? [];
             ?>
-              <td class="ath-matrix-cell" style="text-align:<?= empty($runners) ? 'center' : 'left' ?>;">
+              <td class="ath-matrix-cell ath-age-col" style="text-align:<?= empty($runners) ? 'center' : 'left' ?>;">
                 <?php if (empty($runners)): ?>
                   <span style="color:#cbd5e1;">-</span>
                 <?php else: ?>
-                  <?php foreach ($runners as $rn): ?>
-                    <span class="ath-runner-chip"><?= h($rn) ?></span>
-                  <?php endforeach; ?>
+                  <div class="ath-runner-list">
+                    <?php foreach ($runners as $rn): ?>
+                      <span class="ath-runner-chip"><?= h($rn) ?></span>
+                    <?php endforeach; ?>
+                  </div>
                 <?php endif; ?>
               </td>
             <?php endforeach; ?>

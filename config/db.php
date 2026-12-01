@@ -67,21 +67,26 @@ function athletics_age_groups(): array {
 
 function athletics_event_groups(): array {
     return [
-        'วิ่งเดี่ยว (ชาย / หญิง)' => [
+        'วิ่งเดี่ยว / เดิน (ชาย / หญิง)' => [
             '100 ม. ชาย', '100 ม. หญิง',
             '200 ม. ชาย', '200 ม. หญิง',
             '400 ม. ชาย', '400 ม. หญิง',
             '1,500 ม. ชาย', '1,500 ม. หญิง',
+            'เดิน 1,000 ม. ชาย', 'เดิน 1,000 ม. หญิง',
         ],
         'วิ่งผลัด (ชาย / หญิง / ผสม)' => [
             '4×100 ม. ชาย', '4×100 ม. หญิง', '4×100 ม. ผสม',
-            '4×400 ม. ชาย', '4×400 ม. หญิง', '4×400 ม. ผสม',
         ],
         'วิ่งรวม (ชาย / หญิง)' => [
             'วิ่งรวม 100×1 ชาย', 'วิ่งรวม 100×1 หญิง',
             'วิ่งรวม 200×1 ชาย', 'วิ่งรวม 200×1 หญิง',
             'วิ่งรวม 300×1 ชาย', 'วิ่งรวม 300×1 หญิง',
             'วิ่งรวม 400×1 ชาย', 'วิ่งรวม 400×1 หญิง',
+        ],
+        'ประเภทลาน (ชาย / หญิง)' => [
+            'ทุ่มน้ำหนัก ชาย', 'ทุ่มน้ำหนัก หญิง',
+            'ขว้างจักร ชาย', 'ขว้างจักร หญิง',
+            'พุ่งแหลน ชาย', 'พุ่งแหลน หญิง',
         ],
         'ประเภทผู้บริหาร' => [
             'ผู้บริหาร วิ่งเดี่ยว 100 ม.',
@@ -119,7 +124,8 @@ function parse_athletics_category(?string $cat): array {
     }
     [$age_part, $ev_part] = array_map('trim', explode('|', $cat, 2));
     $age = trim(preg_replace('/^รุ่น\s*/u', '', $age_part));
-    $events = array_values(array_filter(array_map('trim', explode(',', $ev_part)), function ($v) {
+    // Split on ", " only so commas inside numbers like "1,500 ม." and "เดิน 1,000 ม." stay intact
+    $events = array_values(array_filter(array_map('trim', preg_split('/,\s+/', $ev_part)), function ($v) {
         return $v !== '';
     }));
     return ['age' => $age, 'events' => $events];

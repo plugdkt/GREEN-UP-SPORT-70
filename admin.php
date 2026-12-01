@@ -98,20 +98,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             SET exec_support_pledged  = :exec_pledged,
                 exec_support_received = :exec_rec,
                 headcount_received    = :head_rec,
-                payment_status        = :status
+                payment_status        = :status,
+                payment_notes         = :notes
             WHERE id = :id
         ");
-        foreach ($_POST['u'] as $id => $v) {
+        foreach ($_POST['u'] ?? [] as $id => $v) {
+            $note = mb_substr(trim((string)($v['notes'] ?? '')), 0, 255);
             $stmt->execute([
                 ':exec_pledged' => (float)($v['exec_pledged'] ?? 0),
                 ':exec_rec'     => (float)($v['exec_rec'] ?? 0),
                 ':head_rec'     => (float)($v['head_rec'] ?? 0),
                 ':status'       => $v['status'] ?? 'PENDING',
+                ':notes'        => $note !== '' ? $note : null,
                 ':id'           => (int)$id,
             ]);
         }
         $active_tab = 'units';
-        $msg = 'บันทึกยอดรับเงินสมทบและสถานะการส่งเงิน 9 ส่วนงานเรียบร้อยแล้ว!';
+        $msg = 'บันทึกยอดรับเงินสมทบ สถานะ และหมายเหตุ 9 ส่วนงานเรียบร้อยแล้ว!';
     }
 
     // 3. Update 11 Sports Budget & Manager Info
@@ -319,6 +322,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $msg = 'อัปเดตคลังยาและขวดสปอนเซอร์เรียบร้อยแล้ว!';
     }
 
+    // 8.3 Save Food & Drink Inventory (prices / stock / total_required)
+    elseif ($act === 'save_food_items') {
+        $stmt = $pdo->prepare("
+            UPDATE food_drink_items
+            SET total_required       = :req,
+                in_stock_or_borrowed = :stock,
+                unit_price           = :price
+            WHERE id = :id
+        ");
+        foreach ($_POST['food'] ?? [] as $id => $v) {
+            $stmt->execute([
+                ':req'   => max(0, (int)($v['req'] ?? 0)),
+                ':stock' => max(0, (int)($v['stock'] ?? 0)),
+                ':price' => max(0, (float)($v['price'] ?? 0)),
+                ':id'    => (int)$id,
+            ]);
+        }
+        $active_tab = 'food';
+        $msg = 'อัปเดตราคาและสต๊อกอาหาร/เครื่องดื่มเรียบร้อยแล้ว!';
+    }
+
+    // 8.4 Delete Material Request
+    elseif ($act === 'delete_material') {
+        $stmt = $pdo->prepare("DELETE FROM material_requests WHERE id = :id");
+        $stmt->execute([':id' => (int)$_POST['mat_id']]);
+        $active_tab = 'materials';
+        $msg = 'ลบรายการค่าวัสดุเรียบร้อยแล้ว!';
+    }
+
     // 9. Create & Update Disbursements
     elseif ($act === 'create_disbursement') {
         $next_no = (int)$pdo->query("SELECT COALESCE(MAX(id), 0) + 1 FROM disbursements")->fetchColumn();
@@ -385,6 +417,13 @@ $schedules  = $pdo->query("
     ORDER BY ms.match_date ASC, ms.start_time ASC, ms.id ASC
 ")->fetchAll();
 $med_items  = $pdo->query("SELECT * FROM medical_items ORDER BY item_code ASC")->fetchAll();
+$food_items = $pdo->query("SELECT * FROM food_drink_items ORDER BY item_code ASC")->fetchAll();
+$mat_list   = $pdo->query("
+    SELECT mr.*, s.sport_no, s.sport_name
+    FROM material_requests mr
+    LEFT JOIN sports s ON s.id = mr.sport_id
+    ORDER BY COALESCE(s.sport_no, 99) ASC, mr.group_label ASC, mr.id ASC
+")->fetchAll();
 $tx_list    = $pdo->query("
     SELECT d.*, bc.category_name, s.sport_name
     FROM disbursements d
@@ -461,7 +500,9 @@ require_once __DIR__ . '/includes/header.php';
   <a href="admin.php?tab=matches" class="admin-tab-btn <?= $active_tab === 'matches' ? 'active' : '' ?>">📅 3. จัดการตารางแข่งขัน</a>
   <a href="admin.php?tab=athletes" class="admin-tab-btn <?= $active_tab === 'athletes' ? 'active' : '' ?>">👟 4. จัดการรายชื่อนักกีฬา</a>
   <a href="admin.php?tab=medical" class="admin-tab-btn <?= $active_tab === 'medical' ? 'active' : '' ?>">🏥 5. จัดการเวชภัณฑ์</a>
-  <a href="admin.php?tab=disbursements" class="admin-tab-btn <?= $active_tab === 'disbursements' ? 'active' : '' ?>">🧾 6. อนุมัติเบิกจ่าย &amp; เคลียร์บิล</a>
+  <a href="admin.php?tab=food" class="admin-tab-btn <?= $active_tab === 'food' ? 'active' : '' ?>">🍱 6. อาหารและเครื่องดื่ม</a>
+  <a href="admin.php?tab=materials" class="admin-tab-btn <?= $active_tab === 'materials' ? 'active' : '' ?>">📦 7. จัดการค่าวัสดุ</a>
+  <a href="admin.php?tab=disbursements" class="admin-tab-btn <?= $active_tab === 'disbursements' ? 'active' : '' ?>">🧾 8. อนุมัติเบิกจ่าย &amp; เคลียร์บิล</a>
 </div>
 
 <!-- ==========================================================================
@@ -659,6 +700,7 @@ require_once __DIR__ . '/includes/header.php';
             <th style="text-align:right;">รับงบผู้บริหารแล้ว (฿)</th>
             <th style="text-align:right;">รับเงินรายหัวแล้ว (฿)</th>
             <th>สถานะ</th>
+            <th>หมายเหตุการโอน</th>
           </tr>
         </thead>
         <tbody>
@@ -692,6 +734,9 @@ require_once __DIR__ . '/includes/header.php';
                 <option value="PAID" <?= $u['payment_status'] === 'PAID' ? 'selected' : '' ?>>✅ ส่งครบแล้ว</option>
               </select>
             </td>
+            <td>
+              <input type="text" class="form-control" style="min-width:190px;" name="u[<?= $id ?>][notes]" value="<?= h($u['payment_notes'] ?? '') ?>" placeholder="เช่น กองทรัพย์สินโอนแล้ว 1,600 ฿" maxlength="255" />
+            </td>
           </tr>
           <?php endforeach; ?>
         </tbody>
@@ -702,7 +747,7 @@ require_once __DIR__ . '/includes/header.php';
             <td style="text-align:right;"><?= number_format($sum_ep) ?> ฿</td>
             <td style="text-align:right;"><?= number_format($sum_er) ?> ฿</td>
             <td style="text-align:right;"><?= number_format($sum_hr) ?> ฿</td>
-            <td></td>
+            <td colspan="2"></td>
           </tr>
         </tfoot>
       </table>
@@ -1033,7 +1078,7 @@ require_once __DIR__ . '/includes/header.php';
       if (document.getElementById('em_sport').value === '4' && catVal.indexOf('|') !== -1) {
         var parts = catVal.split('|');
         var ageTxt = parts[0].replace(/^รุ่น\s*/, '').trim();
-        var evList = parts[1].split(',').map(function(s) { return s.trim(); });
+        var evList = parts[1].split(/,\s+/).map(function(s) { return s.trim(); });
         if (ageSel) ageSel.value = ageTxt;
         evBoxes.forEach(function(cb) {
           if (evList.indexOf(cb.value) !== -1) cb.checked = true;
@@ -1205,7 +1250,126 @@ require_once __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <!-- ==========================================================================
-     ADMIN TAB 7: อนุมัติใบเบิก & เคลียร์บิล
+     ADMIN TAB 6: จัดการอาหารและเครื่องดื่ม (ราคา / สต๊อก / สนับสนุน)
+     ========================================================================== -->
+<?php if ($active_tab === 'food'): ?>
+<div class="white-shell">
+  <form method="post">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="save_food_items" />
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div>
+        <h2 style="font-size:1.2rem; font-weight:800;">🍱 จัดการราคาและสต๊อกอาหาร/เครื่องดื่ม (F01–F08)</h2>
+        <p style="font-size:0.84rem; color:var(--muted);">ปรับราคาต่อหน่วยหรือยอดที่มีผู้สนับสนุนแล้ว (หากต้องการกรอกยอดรายชนิดกีฬา สามารถทำได้ทันทีที่หน้า <a href="food.php?edit_sport=1#foodFormBox" style="font-weight:750; text-decoration:underline;">🍱 สำรวจอาหารและเครื่องดื่ม ›</a>)</p>
+      </div>
+      <button type="submit" class="btn-primary">💾 บันทึกการเปลี่ยนแปลง</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="up-table">
+        <thead>
+          <tr>
+            <th>รหัส</th>
+            <th>หมวดหมู่</th>
+            <th>รายการอาหาร / เครื่องดื่ม</th>
+            <th>หน่วยนับ</th>
+            <th style="text-align:center;">ยอดที่ต้องใช้รวม</th>
+            <th style="text-align:center;">มีแล้ว/สนับสนุน</th>
+            <th style="text-align:right;">ราคา/หน่วย (฿)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($food_items as $f): $fid = (int)$f['id']; ?>
+          <tr>
+            <td><strong><?= h($f['item_code']) ?></strong></td>
+            <td><?= h($f['category_name']) ?></td>
+            <td><strong><?= h($f['item_name']) ?></strong></td>
+            <td><?= h($f['unit_name']) ?></td>
+            <td style="text-align:center;"><input type="number" min="0" class="num-input" style="width:75px; text-align:center;" name="food[<?= $fid ?>][req]" value="<?= (int)$f['total_required'] ?>" /></td>
+            <td style="text-align:center;"><input type="number" min="0" class="num-input" style="width:75px; text-align:center;" name="food[<?= $fid ?>][stock]" value="<?= (int)$f['in_stock_or_borrowed'] ?>" /></td>
+            <td style="text-align:right;"><input type="number" min="0" step="1" class="num-input" style="width:85px;" name="food[<?= $fid ?>][price]" value="<?= fmod((float)$f['unit_price'], 1) > 0 ? number_format((float)$f['unit_price'], 2, '.', '') : (int)$f['unit_price'] ?>" /></td>
+          </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  </form>
+</div>
+<?php endif; ?>
+
+<!-- ==========================================================================
+     ADMIN TAB 7: จัดการรายการค่าวัสดุ / อุปกรณ์
+     ========================================================================== -->
+<?php if ($active_tab === 'materials'): ?>
+<div class="white-shell">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div>
+      <h2 style="font-size:1.2rem; font-weight:800;">📦 จัดการรายการขอจัดซื้อค่าวัสดุ / อุปกรณ์</h2>
+      <p style="font-size:0.84rem; color:var(--muted);">ตรวจสอบหรือลบรายการที่ไม่ถูกต้อง (เพิ่มรายการใหม่ได้ทันทีที่หน้า <a href="materials.php" style="font-weight:750; text-decoration:underline;">📦 รายงานค่าวัสดุ ›</a> โดยไม่ต้องกรอกรหัสผ่าน)</p>
+    </div>
+    <a href="materials.php" class="btn-primary btn-sm">➕ ไปหน้าเพิ่มรายการค่าวัสดุ ›</a>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="up-table">
+      <thead>
+        <tr>
+          <th>กีฬา / ฝ่ายงาน</th>
+          <th>รายการวัสดุ / ยี่ห้อ</th>
+          <th style="text-align:center;">จำนวน</th>
+          <th style="text-align:right;">ราคา/หน่วย</th>
+          <th style="text-align:right;">รวมเป็นเงิน</th>
+          <th>ผู้แจ้ง / หมายเหตุ</th>
+          <th>ลบ</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (empty($mat_list)): ?>
+          <tr><td colspan="7" style="text-align:center; padding:20px; color:var(--muted);">ยังไม่มีรายการค่าวัสดุ</td></tr>
+        <?php else: ?>
+          <?php $adm_mat_sum = 0; foreach ($mat_list as $mr):
+            $sub = (int)$mr['qty'] * (float)$mr['unit_price'];
+            $adm_mat_sum += $sub;
+            $grp = $mr['sport_id'] ? ((int)$mr['sport_no'] . '. ' . $mr['sport_name']) : ($mr['group_label'] ?: 'ส่วนกลาง');
+          ?>
+          <tr>
+            <td><strong><?= h($grp) ?></strong></td>
+            <td>
+              <strong><?= h($mr['item_name']) ?></strong>
+              <?php if (!empty($mr['spec_or_brand'])): ?>
+                <div style="font-size:0.78rem; color:var(--muted);"><?= h($mr['spec_or_brand']) ?></div>
+              <?php endif; ?>
+            </td>
+            <td style="text-align:center;"><?= number_format((int)$mr['qty']) ?> <?= h($mr['unit_name']) ?></td>
+            <td style="text-align:right;"><?= number_format((float)$mr['unit_price']) ?> ฿</td>
+            <td style="text-align:right; font-weight:800; color:var(--green-dark);"><?= number_format($sub) ?> ฿</td>
+            <td style="font-size:0.8rem; color:var(--muted);"><?= h($mr['requester_name'] ?: '-') ?><?= !empty($mr['notes']) ? ' · ' . h($mr['notes']) : '' ?></td>
+            <td>
+              <form method="post" style="margin:0;" onsubmit="return confirm('ลบรายการวัสดุนี้?');">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="delete_material" />
+                <input type="hidden" name="mat_id" value="<?= (int)$mr['id'] ?>" />
+                <button type="submit" class="btn-sm btn-danger">ลบ</button>
+              </form>
+            </td>
+          </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+      <?php if (!empty($mat_list)): ?>
+      <tfoot>
+        <tr style="background:#dcfce7; font-weight:850; color:var(--green-dark);">
+          <td colspan="4" style="text-align:right;">รวมงบค่าวัสดุทั้งหมด</td>
+          <td style="text-align:right; font-size:1.05rem;"><?= number_format($adm_mat_sum) ?> ฿</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+      <?php endif; ?>
+    </table>
+  </div>
+</div>
+<?php endif; ?>
+
+<!-- ==========================================================================
+     ADMIN TAB 8: อนุมัติใบเบิก & เคลียร์บิล
      ========================================================================== -->
 <?php if ($active_tab === 'disbursements'): ?>
 <div class="white-shell">
